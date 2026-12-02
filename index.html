@@ -1,0 +1,139 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+  <meta name="theme-color" content="#24133f">
+  <title>Star Catcher</title>
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; min-height: 100vh; color: #fff;
+      font-family: system-ui, -apple-system, Segoe UI, sans-serif;
+      background: radial-gradient(circle at 50% 0%, #68418f 0, #352052 42%, #171126 100%);
+      display: flex; justify-content: center; padding: 18px;
+    }
+    .app { width: 100%; max-width: 460px; text-align: center; }
+    h1 { margin: 12px 0 4px; font-size: 34px; letter-spacing: .5px; }
+    .sub { color: #e5d6ff; margin: 0 0 18px; }
+    .stats { display: flex; gap: 10px; margin: 16px 0; }
+    .stat { flex: 1; background: #ffffff18; border: 1px solid #ffffff25; border-radius: 18px; padding: 12px 8px; }
+    .stat small { display:block; color:#d9c5f6; font-size:12px; }
+    .stat strong { font-size:25px; }
+    #arena {
+      height: min(52vh, 390px); min-height: 280px; position: relative; overflow: hidden;
+      border: 1px solid #ffffff35; border-radius: 25px;
+      background: linear-gradient(145deg, #ffffff14, #ffffff08);
+      box-shadow: inset 0 0 35px #d7aaff12, 0 15px 40px #0003;
+      touch-action: manipulation;
+    }
+    #star {
+      position: absolute; display: none; border: 0; background: transparent;
+      font-size: 48px; line-height: 1; padding: 8px; cursor: pointer;
+      filter: drop-shadow(0 0 12px #ffe38a);
+      transform: translate(-50%, -50%);
+      animation: pulse .8s ease-in-out infinite alternate;
+      touch-action: manipulation;
+    }
+    @keyframes pulse { from { scale: .9; } to { scale: 1.12; } }
+    .controls { display:flex; gap:10px; margin-top:16px; }
+    button.action {
+      flex:1; border:0; border-radius:16px; padding:15px 12px;
+      font-size:16px; font-weight:700; color:#321b4b; background:#ffd978;
+    }
+    button.action:disabled { opacity:.5; }
+    #message { min-height: 46px; color:#f0e5ff; padding: 14px 4px 0; }
+    .hint { color:#cbb9e7; font-size:12px; margin-top:8px; }
+  </style>
+</head>
+<body>
+  <main class="app">
+    <h1>⭐ Star Catcher</h1>
+    <p class="sub">Лови звёздочки за 30 секунд!</p>
+    <section class="stats">
+      <div class="stat"><small>ОЧКИ</small><strong id="score">0</strong></div>
+      <div class="stat"><small>ВРЕМЯ</small><strong id="time">30</strong></div>
+      <div class="stat"><small>РЕКОРД</small><strong id="best">0</strong></div>
+    </section>
+    <section id="arena" aria-label="Игровое поле">
+      <button id="star" aria-label="Поймать звёздочку">⭐</button>
+    </section>
+    <div class="controls">
+      <button class="action" id="start">Начать игру</button>
+      <button class="action" id="again" disabled>Заново</button>
+    </div>
+    <div id="message">Нажми «Начать игру», а затем лови звёздочку!</div>
+    <div class="hint">Твой рекорд сохраняется на этом устройстве.</div>
+  </main>
+<script>
+(() => {
+  const tg = window.Telegram?.WebApp;
+  tg?.ready();
+  tg?.expand();
+
+  const arena = document.getElementById('arena');
+  const star = document.getElementById('star');
+  const scoreEl = document.getElementById('score');
+  const timeEl = document.getElementById('time');
+  const bestEl = document.getElementById('best');
+  const message = document.getElementById('message');
+  const startBtn = document.getElementById('start');
+  const againBtn = document.getElementById('again');
+
+  let score = 0, time = 30, timer = null, playing = false;
+  let best = Number(localStorage.getItem('starCatcherBest') || 0);
+  bestEl.textContent = best;
+
+  function moveStar() {
+    const pad = 38;
+    const x = pad + Math.random() * Math.max(0, arena.clientWidth - pad * 2);
+    const y = pad + Math.random() * Math.max(0, arena.clientHeight - pad * 2);
+    star.style.left = x + 'px';
+    star.style.top = y + 'px';
+  }
+  function finish() {
+    playing = false;
+    clearInterval(timer);
+    star.style.display = 'none';
+    startBtn.disabled = false;
+    againBtn.disabled = false;
+    if (score > best) {
+      best = score;
+      localStorage.setItem('starCatcherBest', String(best));
+      bestEl.textContent = best;
+      message.textContent = `Новый рекорд — ${score}! ✨`;
+    } else {
+      message.textContent = `Время вышло! Ты набрала ${score} очков. Попробуешь ещё?`;
+    }
+  }
+  function begin() {
+    clearInterval(timer);
+    score = 0; time = 30; playing = true;
+    scoreEl.textContent = score;
+    timeEl.textContent = time;
+    message.textContent = 'Лови звёздочку! ⭐';
+    startBtn.disabled = true;
+    againBtn.disabled = false;
+    star.style.display = 'block';
+    moveStar();
+    timer = setInterval(() => {
+      time--;
+      timeEl.textContent = time;
+      if (time <= 0) finish();
+    }, 1000);
+  }
+  star.addEventListener('click', () => {
+    if (!playing) return;
+    score++;
+    scoreEl.textContent = score;
+    moveStar();
+    if (tg?.HapticFeedback) tg.HapticFeedback.impactOccurred('light');
+  });
+  startBtn.addEventListener('click', begin);
+  againBtn.addEventListener('click', begin);
+  window.addEventListener('resize', () => { if (playing) moveStar(); });
+})();
+</script>
+</body>
+</html>
